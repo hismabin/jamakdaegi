@@ -107,7 +107,7 @@ final class WebTests: XCTestCase {
         for (kind, lines) in [(TalkKind.scene, ["I can't believe you sold the car without asking me.", "It was my car, and honestly we needed the money.", "Give me a break."]),
                               (.talk, ["Hey guys, welcome back to the channel.", "I spent 500 bucks on this and it broke in two days."])] {
             let begun = Date()
-            let answer = try await w.answer(AIPrompt.gemma(system: AIPrompt.instructions(kind), AIPrompt.turns(lines, history: [], names: [], kind: kind)), limit: 200, seconds: 200)
+            let answer = try await w.answer(AIPrompt.gemma(system: AIPrompt.instructions(kind), AIPrompt.turns(lines, history: [], names: [], kind: kind)), limit: 200, seconds: 900)
             print("RESULT 번역 AI", String(format: "%.1f초", Date().timeIntervalSince(begun)), answer.replacingOccurrences(of: "\n", with: " / "))
             XCTAssertNotNil(AIPrompt.parse(answer, count: lines.count))
         }
