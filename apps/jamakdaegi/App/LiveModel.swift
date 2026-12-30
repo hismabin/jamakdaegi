@@ -56,15 +56,11 @@ final class LiveModel: NSObject {
             try AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers)
             try AVAudioSession.sharedInstance().setActive(true)
             // 무음을 틀어 두어야 다른 앱을 보는 동안에도 자막대기가 멈추지 않는다.
-            let node = AVAudioPlayerNode()
-            let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!
-            let quiet = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 44_100)!
-            quiet.frameLength = 44_100
+            // 재생 명령(play)은 폰이 바쁠 때 실패하면 앱을 꺼 버린다. 그래서 무음을 직접 만들어 흘린다.
+            let node = Self.silence()
             keepAlive.attach(node)
-            keepAlive.connect(node, to: keepAlive.mainMixerNode, format: format)
+            keepAlive.connect(node, to: keepAlive.mainMixerNode, format: AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1))
             try keepAlive.start()
-            node.scheduleBuffer(quiet, at: nil, options: .loops)
-            node.play()
             try serve()
         } catch {
             problem = "시작하지 못했습니다. (\(error.localizedDescription))"
@@ -93,6 +89,14 @@ final class LiveModel: NSObject {
             MainActor.assumeIsolated { self?.beat() }
         }
         render()
+    }
+
+    /// 소리 스레드에서 불리므로 화면 쪽 코드와 떼어 둔다.
+    nonisolated private static func silence() -> AVAudioSourceNode {
+        AVAudioSourceNode { _, _, _, list in
+            for b in UnsafeMutableAudioBufferListPointer(list) { if let p = b.mData { memset(p, 0, Int(b.mDataByteSize)) } }
+            return noErr
+        }
     }
 
     // MARK: 들은 말 → 정리한 자막

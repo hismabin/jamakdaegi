@@ -171,6 +171,7 @@ final class SyncTests: XCTestCase {
         defer { c.cancel() }
         var shown: [(text: String, t: Double)] = []
         let begun = Date()
+        all += [Float](repeating: 0, count: 16_000 * 4) // 마지막 말의 자막이 뜰 때까지 조용히 더 흘린다
         for k in 0..<all.count / 1600 {
             let body = all[k * 1600..<(k + 1) * 1600].reduce(into: Data()) { d, v in withUnsafeBytes(of: Int16(max(-1, min(1, v)) * 32_767).littleEndian) { d.append(contentsOf: $0) } }
             c.send(content: Wire.pack(.sound, body), completion: .idempotent)
@@ -235,6 +236,25 @@ final class SyncTests: XCTestCase {
         let past = [Cue(start: 0, end: 0, source: "你好", text: "안녕하세요, 대표님.")]
         XCTAssertTrue(AIPrompt.repeats(["안녕하세요, 대표님."], ["再见"], history: past, kind: .scene))
         XCTAssertFalse(AIPrompt.repeats(["안녕히 가세요, 대표님."], ["再见"], history: past, kind: .scene))
+    }
+
+    /// 폰이 바쁠 때 자막창을 여러 번 켜고 꺼도 앱이 꺼지지 않아야 한다.
+    @MainActor
+    func testStartsWhileBusy() async throws {
+        struct Deaf: Jamakdaegi.Listener { func listen(_ s: SpeechSegment) async -> [Phrase] { [] } }
+        let busy = (0..<ProcessInfo.processInfo.activeProcessorCount * 3).map { _ in
+            Thread { var x = 1.0; while !Thread.current.isCancelled { x = (x * 1.000001).squareRoot() + 0.1 } }
+        }
+        busy.forEach { $0.qualityOfService = .userInitiated; $0.start() }
+        defer { busy.forEach { $0.cancel() } }
+        for i in 0..<25 {
+            let model = LiveModel(deck: ReelDeck(file: nil))
+            model.start(language: .en, engine: Deaf(), write: { l, _ in l })
+            if i % 3 > 0 { try await Task.sleep(for: .milliseconds(150 * (i % 3))) }
+            XCTAssertNil(model.problem)
+            model.stop()
+        }
+        print("RESULT 바쁠 때 켜고 끄기 25번")
     }
 
     func testCloudMessages() throws {

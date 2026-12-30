@@ -1,6 +1,7 @@
 name: 자막대기 아이폰 앱
 on:
   push:
+    branches: [main, "diag*"]
     paths: ["apps/jamakdaegi/**", ".github/workflows/jamakdaegi-ios.yml"]
   workflow_dispatch:
 concurrency: { group: "jamakdaegi-${{ github.ref }}", cancel-in-progress: true }
