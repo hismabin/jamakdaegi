@@ -1,0 +1,71 @@
+name: Jamakdaegi
+options:
+  bundleIdPrefix: com.onidong
+  deploymentTarget: { iOS: "18.0" }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.4.1"
+    CURRENT_PROJECT_VERSION: "6"
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  Jamakdaegi:
+    type: application
+    platform: iOS
+    sources: [App, Resources, Shared]
+    dependencies:
+      - { framework: Vendor/sherpa-onnx.xcframework, embed: false }
+      - { framework: Vendor/onnxruntime.xcframework, embed: false }
+      - { framework: Vendor/llama.xcframework, embed: true }
+      - { target: Broadcast }
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.onidong.jamakdaegi
+        SWIFT_OBJC_BRIDGING_HEADER: App/Bridging.h
+        OTHER_LDFLAGS: "-lc++ -framework CoreML -framework Accelerate"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: build/App-Info.plist
+      properties:
+        CFBundleDisplayName: 자막대기
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: { UIColorName: "" }
+        UIBackgroundModes: [audio]
+        UIAppFonts: [Pretendard-Bold.otf]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
+        NSAppTransportSecurity: { NSAllowsArbitraryLoadsInWebContent: true }
+  Broadcast:
+    type: app-extension
+    platform: iOS
+    sources: [Broadcast, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.onidong.jamakdaegi.broadcast
+    info:
+      path: build/Broadcast-Info.plist
+      properties:
+        CFBundleDisplayName: 자막대기
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
+  Tests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+        excludes: [Fixtures]
+      - { path: Tests/Fixtures, buildPhase: resources }
+    dependencies: [{ target: Jamakdaegi }]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_OBJC_BRIDGING_HEADER: App/Bridging.h
+schemes:
+  Jamakdaegi:
+    build: { targets: { Jamakdaegi: all, Tests: [test] } }
+    test: { targets: [Tests] }
