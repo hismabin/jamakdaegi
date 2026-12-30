@@ -100,14 +100,14 @@ final class WebTests: XCTestCase {
         XCTAssertTrue(second.hasFiles)
     }
 
-    /// 폰에 들어가는 번역 AI를 그대로 돌린다.
+    /// 폰에 들어가는 번역 AI를 그대로 돌린다. 번역이 맞는지만 본다. 빌드용 맥은 붐비면 38초짜리가 487초까지 걸린다.
     func testLocalWriter() async throws {
         guard let dir = ProcessInfo.processInfo.environment["MODEL_DIR"], FileManager.default.fileExists(atPath: dir + "/gemma.gguf") else { throw XCTSkip("번역 AI 파일 없음") }
         let w = LocalWriter(path: dir + "/gemma.gguf")
         for (kind, lines) in [(TalkKind.scene, ["I can't believe you sold the car without asking me.", "It was my car, and honestly we needed the money.", "Give me a break."]),
                               (.talk, ["Hey guys, welcome back to the channel.", "I spent 500 bucks on this and it broke in two days."])] {
             let begun = Date()
-            let answer = try await w.answer(AIPrompt.gemma(system: AIPrompt.instructions(kind), AIPrompt.turns(lines, history: [], names: [], kind: kind)), limit: 200, seconds: 200)
+            let answer = try await w.answer(AIPrompt.gemma(system: AIPrompt.instructions(kind), AIPrompt.turns(lines, history: [], names: [], kind: kind)), limit: 200, seconds: 900)
             print("RESULT 번역 AI", String(format: "%.1f초", Date().timeIntervalSince(begun)), answer.replacingOccurrences(of: "\n", with: " / "))
             XCTAssertNotNil(AIPrompt.parse(answer, count: lines.count))
         }

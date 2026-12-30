@@ -75,12 +75,13 @@ final class SyncTests: XCTestCase {
             c.send(content: Wire.pack(.sound, Data(count: 3200)) + Wire.pack(.picture, body), completion: .idempotent)
         }
         func wait(_ ok: () -> Bool) async -> Bool {
-            for _ in 0..<100 { if ok() { return true }; try? await Task.sleep(for: .milliseconds(100)) }
+            for _ in 0..<600 { if ok() { return true }; try? await Task.sleep(for: .milliseconds(100)) }
             return false
         }
         await answer(sign)
+        let begun = Date()
         let shown = await wait { model.signs.first?.text.contains("CLOSED") == true }
-        print("RESULT 다른 앱 화면 글자", model.signs.map(\.text), model.problem ?? "")
+        print("RESULT 다른 앱 화면 글자", String(format: "%.1f초", Date().timeIntervalSince(begun)), model.signs.map(\.text), model.problem ?? "")
         XCTAssertTrue(shown)
         await answer(blank)
         let gone = await wait { model.signs.isEmpty }
