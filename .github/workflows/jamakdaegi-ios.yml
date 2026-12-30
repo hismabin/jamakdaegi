@@ -7,7 +7,12 @@ concurrency: { group: "jamakdaegi-${{ github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }
 defaults: { run: { working-directory: apps/jamakdaegi } }
 jobs:
-  build:
+  test:
+    strategy: # 두 묶음을 동시에 돌린다. 하나가 실패해도 다른 쪽은 끝까지 본다.
+      fail-fast: false
+      matrix:
+        part: [sync, web]
+    name: ${{ matrix.part }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -44,9 +49,23 @@ jobs:
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'iOS-26' in k for x in d[k] if x['name'].startswith('iPhone 17')][-1])")
           echo "ID=$ID" >> $GITHUB_ENV
           TEST_RUNNER_MODEL_DIR="$PWD/models" xcodebuild test -project Jamakdaegi.xcodeproj -scheme Jamakdaegi \
-            -destination "id=$ID" -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/test.log | grep -E "LISTEN|WEBAUDIO|error:|warning: unre|CUE|RESULT|Test Case|TEST|BUILD" 
+            ${{ matrix.part == 'web' && '-only-testing:Tests/WebTests' || '-skip-testing:Tests/WebTests' }} -destination "id=$ID" -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/test.log | grep -E "Fatal|crash|Restarting|exited|terminating|LISTEN|WEBAUDIO|error:|warning: unre|CUE|RESULT|Test Case|TEST|BUILD" 
+      - name: 앱이 꺼졌으면 까닭 남기기
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, json, os
+          for f in glob.glob(os.path.expanduser("~/Library/Logs/DiagnosticReports/**/Jamakdaegi*.ips"), recursive=True):
+              head, body = open(f).read().split("\n", 1)
+              d = json.loads(body)
+              print("CRASH", os.path.basename(f), d.get("exception"), d.get("termination"), d.get("asi"))
+              for x in d.get("lastExceptionBacktrace", [])[:25]: print("CRASH 예외", x.get("symbol"), x.get("sourceFile"), x.get("sourceLine"))
+              for t in d["threads"]:
+                  if t.get("triggered"):
+                      for x in t["frames"][:30]: print("CRASH", d["usedImages"][x["imageIndex"]].get("name"), x.get("symbol"), x.get("sourceFile"), x.get("sourceLine"))
+          PY
       - name: 화면 찍기
-        if: always() && env.ID != ''
+        if: always() && env.ID != '' && matrix.part == 'web'
         run: |
           xcrun simctl boot $ID 2>/dev/null || true
           xcrun simctl bootstatus $ID
@@ -60,7 +79,7 @@ jobs:
             echo "SCREEN $d $(base64 -i $d.jpg | tr -d '\n')"
           done
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && matrix.part == 'web'
         with: { name: jamakdaegi-screens, path: apps/jamakdaegi/build/out, retention-days: 30 }
   ipa: # 시험과 동시에 돌린다. 시험이 통과한 실행의 파일만 쓴다.
     runs-on: macos-26
